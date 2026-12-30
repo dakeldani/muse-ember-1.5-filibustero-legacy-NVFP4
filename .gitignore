@@ -1,0 +1,7 @@
+# Local runtime state and generated artifacts
+.venv/
+.run/
+bin/
+checkpoint/
+__pycache__/
+*.pyc
