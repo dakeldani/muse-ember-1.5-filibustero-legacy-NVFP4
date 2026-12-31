@@ -21,6 +21,9 @@ an OpenAI-compatible API; preparation uses Python and `ignition`, serving does n
   stay absent. Keep `recipes/__init__.py` and `pyproject.toml` in sync if you
   re-vendor from upstream.
 - Attributions live in `README.md`, `LICENSE`, and `NOTICE`; preserve them.
+- Keep `CHANGELOG.md` as the change ledger: add an entry under `## Unreleased` for every
+  behavior, default, dependency, or doc change; when a version is tagged, move that block under
+  the `## <version> — <date>` heading.
 
 ## Host prerequisites
 
