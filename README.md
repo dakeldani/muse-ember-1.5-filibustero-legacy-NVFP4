@@ -10,15 +10,19 @@
   <br><br>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License: Apache 2.0" /></a>
   <a href="#key-optimizations"><img src="https://img.shields.io/badge/CUDA-13.0_%7C_DGX_Spark_(sm__121)-76B900.svg" alt="CUDA 13.0 DGX Spark sm_121" /></a>
-  <a href="#performance"><img src="https://img.shields.io/badge/Context-512K_Default_%7C_FP8_KV-orange.svg" alt="Context 512K Default, FITQ2 KV" /></a>
+  <a href="#performance"><img src="https://img.shields.io/badge/Context-1M_Default_%7C_FP8_KV-orange.svg" alt="Context 1M Default, FP8 KV" /></a>
 </p> 
 
 ![LEGACY FILIBUSTERO // muse-ember-1.5 banner](assets/legacy-muse.webp)
 
 > **Agents:** read [AGENTS.md](AGENTS.md) before setting up or serving this recipe.
 
-This runs `muse_glimmer` (`meta-models/Muse-Glimmer-1.5-30B-NVFP4@10be8b0a`)
-through Hyperflare on 1× NVIDIA GB10 (sm_121). The recipe code comes from
+This runs `muse_glimmer` on
+[`dakeldani/muse-glimmer-1.5-30b-flibustero-legacy-NVFP4`](https://huggingface.co/dakeldani/muse-glimmer-1.5-30b-flibustero-legacy-NVFP4)
+through Hyperflare on 1× NVIDIA GB10 (sm_121). Those NVFP4 weights carry the
+CHiPS V3 steer and M4 COBOL-documentation LoRA SFT on top of Meta's
+`Muse-Glimmer-1.5-30B-NVFP4`; the DFlash-2 assistant is reused from Meta's
+release. The recipe code comes from
 `local-inference-lab/hyperflare-blackwell-recipes` @ `d26b37a`, trimmed to the
 files this recipe imports.
 
@@ -33,7 +37,8 @@ kernels, and the banner). That is the import closure of `cli.py`,
 Upstream `recipes/__init__.py` imports all 29 recipes when `ignition` starts, so
 the local copy registers only `muse_glimmer`. `pyproject.toml` is trimmed to
 match. The rest of the directory is `setup.sh`, `run.sh`, `bin/flare` (0.8.0),
-`.venv/`, `checkpoint/` (symlinks to the local weights), and `.run/` (PID, logs,
+`.venv/`, `checkpoint/` (symlinks into the Hugging Face cache for the legacy
+weights, plus `assistant ->` Meta's DFlash-2 draft), and `.run/` (PID, logs,
 core path).
 
 ## Host prerequisites
@@ -66,9 +71,16 @@ First use of a new signing key needs approval. Pass
 `run.sh` forwards them as `--dangerously-approve-key` and
 `--dangerously-accept-publisher`. After that, `./run.sh start` is enough.
 
-The API listens on `http://127.0.0.1:9000/v1` as `Muse-Glimmer-1.5-30B-NVFP4`,
-with a 1,048,576-token context. `/v1/models` and `/v1/chat/completions` both
-work.
+The API listens on `http://127.0.0.1:9000/v1` as
+`muse-glimmer-1.5-30b-flibustero-legacy-NVFP4`, with a 1,048,576-token context
+per request and `--max-concurrency 8` (`MAX_CONCURRENCY`, also captured at export
+via `EXPORT_MAX_CONCURRENCY`). `/v1/models` and `/v1/chat/completions` both work.
+
+KV is FP8 at 26,624 bytes per token, so one 1M-token request takes about 27.9 GB
+and eight full 1M-token requests together need about 223 GB. GB10 has 128 GB of
+unified memory and does not support `--kv-cache-extend ram`, so eight concurrent
+slots are served within the shared KV capacity and requests beyond it queue in
+the scheduler.
 
 To skip export and serve the published GB10 core instead:
 `CORE="sparkarena/Muse-Glimmer-1.5-30B-NVFP4-DFlash2-Vision-1M-FLARE" EXTRA_FLARE_ARGS="--revision gb10 --filename model.safetensors" ./run.sh start`.
@@ -103,11 +115,13 @@ Preparation and serving use
 [local-inference-lab/flashinfer](https://github.com/local-inference-lab/flashinfer),
 both Apache-2.0.
 
-Model weights (`meta-models/Muse-Glimmer-1.5-30B-NVFP4` and its
-`Muse-Glimmer-1.5-30B-NVFP4-assistant` DFlash-2 draft) and the chat-template
-patch in `hyperflare_recipes/recipes/muse_glimmer/assets/chat_template.patch.json`
-are from Meta's Muse Glimmer release, Apache-2.0 subject to
+Meta's `meta-models/Muse-Glimmer-1.5-30B-NVFP4` and its
+`Muse-Glimmer-1.5-30B-NVFP4-assistant` DFlash-2 draft, plus the chat-template
+patch in `hyperflare_recipes/recipes/muse_glimmer/assets/chat_template.patch.json`,
+are Apache-2.0 subject to
 [USAGE_POLICY.md](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4/blob/main/USAGE_POLICY.md).
+The `dakeldani/muse-glimmer-1.5-30b-flibustero-legacy-NVFP4` fine-tune is
+Apache-2.0 under the same usage policy.
 
 Header banner art (`legacy-muse.png`) converted to WebP as
 `assets/legacy-muse.webp`.
