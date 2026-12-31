@@ -62,11 +62,13 @@ repo's `snapshots/<sha>/`. Keep `assistant` pointing at Meta's DFlash-2 draft.
 ./run.sh export
 ```
 
-`export` calls `.venv/bin/ignition export checkpoint/ --gpus 0 --max-concurrency 8`
-and records the resulting cache entry in `.run/core-path`. The concurrency limit
-is captured in the core at export, so change `EXPORT_MAX_CONCURRENCY` before
-exporting if you need a different serving limit. Use `GPUS`, `EXTRA_EXPORT_ARGS`,
-and `STATE_DIR` to override the defaults. Confirm no other GPU process is active
+`export` calls `.venv/bin/ignition export checkpoint/ --gpus 0 --max-concurrency 16 --image-concurrency 16`
+and records the resulting cache entry in `.run/core-path`. Both limits are
+captured in the core: the kernel autotuning pass (`--autotune-effort`, default
+`default`) captures and tunes the graph batch widths for that concurrency, so
+change `EXPORT_MAX_CONCURRENCY` or `IMAGE_CONCURRENCY` before exporting if you
+need different serving limits. Use `GPUS`, `EXTRA_EXPORT_ARGS`, and
+`STATE_DIR` to override the defaults. Confirm no other GPU process is active
 before starting; stop any other serving workload first.
 
 To skip export entirely, serve a published signed GB10 core instead:
@@ -85,12 +87,12 @@ FLARE_APPROVE_KEY=<fingerprint> FLARE_ACCEPT_PUBLISHER=<namespace> ./run.sh star
 ```
 
 Defaults: `HOST=0.0.0.0`, `PORT=9000`,
-`NAME=muse-glimmer-1.5-30b-flibustero-legacy-NVFP4`, `MAX_CONCURRENCY=8`,
-`KV_CACHE_LIMIT=context`, `KV_CACHE_EXTEND=auto`. Those last three are passed to
+`NAME=muse-glimmer-1.5-30b-flibustero-legacy-NVFP4`, `MAX_CONCURRENCY=16`,
+`IMAGE_CONCURRENCY=16`, `KV_CACHE_LIMIT=context`, `KV_CACHE_EXTEND=auto`. Those last three are passed to
 `flare run` as `--max-concurrency`, `--kv-cache-limit`, and `--kv-cache-extend`.
 The recipe supports 1,048,576 tokens of context and FP8 KV (26,624 bytes per
-token, about 27.9 GB per 1M-token request). Eight full 1M-token requests need
-about 223 GB, so on GB10 the eight serving slots share the device's KV capacity
+token, about 27.9 GB per 1M-token request). Sixteen full 1M-token requests need
+about 446 GB, so on GB10 the sixteen serving slots share the device's KV capacity
 and requests beyond it queue. `start` is idempotent and waits
 for `/health` and `/v1/models`; override `STARTUP_TIMEOUT`, `MEMORY_LIMIT`,
 `PREFIX_CACHE_DISK`, and `PREFIX_CACHE_DISK_LIMIT` as needed. Unattended first use of a new signing key

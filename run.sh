@@ -8,7 +8,8 @@
 #   PORT=9000                       HTTP listen port (tofu gateway expects 9000)
 #   HOST=0.0.0.0                    HTTP bind address
 #   NAME=muse-glimmer-1.5-30b-flibustero-legacy-NVFP4 Served OpenAI model id
-#   MAX_CONCURRENCY=8               Simultaneous requests (core limit: 32)
+#   MAX_CONCURRENCY=16              Simultaneous requests (core limit: 32)
+#   IMAGE_CONCURRENCY=16            Simultaneous image requests
 #   KV_CACHE_LIMIT=context          Shared KV capacity (1M context)
 #   KV_CACHE_EXTEND=auto            Device KV extension mode (auto|off)
 #   FLARE_VERSION=v0.8.0            Release installed by setup.sh
@@ -17,7 +18,7 @@
 #   MEMORY_LIMIT=                   Passed to flare run as --memory-limit (e.g. 96G)
 #   PREFIX_CACHE_DISK=              Optional NVMe prefix-cache directory
 #   PREFIX_CACHE_DISK_LIMIT=4G      Disk limit for prefix cache
-#   EXPORT_MAX_CONCURRENCY=8        Captured concurrency limit in the exported core
+#   EXPORT_MAX_CONCURRENCY=16       Captured text concurrency in the exported core
 #   EXTRA_EXPORT_ARGS=              Additional arguments to ignition export
 #   EXTRA_FLARE_ARGS=               Additional arguments to flare run
 #   FLARE_APPROVE_KEY=              --dangerously-approve-key for unattended first use
@@ -34,8 +35,9 @@ PORT="${PORT:-9000}"
 NAME="${NAME:-muse-glimmer-1.5-30b-flibustero-legacy-NVFP4}"
 CORE="${CORE:-}"
 GPUS="${GPUS:-0}"
-MAX_CONCURRENCY="${MAX_CONCURRENCY:-8}"
-EXPORT_MAX_CONCURRENCY="${EXPORT_MAX_CONCURRENCY:-8}"
+MAX_CONCURRENCY="${MAX_CONCURRENCY:-16}"
+IMAGE_CONCURRENCY="${IMAGE_CONCURRENCY:-16}"
+EXPORT_MAX_CONCURRENCY="${EXPORT_MAX_CONCURRENCY:-16}"
 KV_CACHE_LIMIT="${KV_CACHE_LIMIT:-context}"
 KV_CACHE_EXTEND="${KV_CACHE_EXTEND:-auto}"
 MEMORY_LIMIT="${MEMORY_LIMIT:-}"
@@ -89,7 +91,7 @@ cmd_export() {
   say "exporting core from $CHECKPOINT_DIR on GPU $GPUS (this needs the GPU to itself)"
   local log="$STATE_DIR/export.log"
   # shellcheck disable=SC2086
-  "$IGNITION" export "$CHECKPOINT_DIR" --gpus "$GPUS" --max-concurrency "$EXPORT_MAX_CONCURRENCY" $EXTRA_EXPORT_ARGS 2>&1 | tee "$log"
+  "$IGNITION" export "$CHECKPOINT_DIR" --gpus "$GPUS" --max-concurrency "$EXPORT_MAX_CONCURRENCY" --image-concurrency "$IMAGE_CONCURRENCY" $EXTRA_EXPORT_ARGS 2>&1 | tee "$log"
   local entry
   entry=$(grep -E '^Exported cache entry: |^CACHE_ENTRY=' "$log" | tail -1 | sed -E 's/^(Exported cache entry: |CACHE_ENTRY=)//')
   [ -n "$entry" ] || die "no exported cache entry in export log; inspect $log"

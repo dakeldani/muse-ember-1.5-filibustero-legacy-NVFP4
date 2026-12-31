@@ -55,7 +55,10 @@ checks for them.
 ```
 
 Export compiles and captures every graph, so stop any other GPU server first.
-It writes the core's cache path to `.run/core-path`.
+It writes the core's cache path to `.run/core-path`. The export flags
+`--max-concurrency 16` (`EXPORT_MAX_CONCURRENCY`) and `--image-concurrency 16`
+(`IMAGE_CONCURRENCY`) set the limits captured in the core and tune kernels for
+those graph batch widths.
 
 ## Serve
 
@@ -73,14 +76,20 @@ First use of a new signing key needs approval. Pass
 
 The API listens on `http://127.0.0.1:9000/v1` as
 `muse-glimmer-1.5-30b-flibustero-legacy-NVFP4`, with a 1,048,576-token context
-per request and `--max-concurrency 8` (`MAX_CONCURRENCY`, also captured at export
-via `EXPORT_MAX_CONCURRENCY`). `/v1/models` and `/v1/chat/completions` both work.
+per request and 16 text plus 16 image slots (`MAX_CONCURRENCY` and
+`IMAGE_CONCURRENCY`). `/v1/models` and `/v1/chat/completions` both work.
+
+The concurrency limit is baked into the core at export: `ignition export` accepts
+1..32, and its kernel autotuning pass captures and tunes the wider graph batch
+widths for the chosen limit. Changing the serving limit requires a re-export, not
+just a `flare run` flag.
 
 KV is FP8 at 26,624 bytes per token, so one 1M-token request takes about 27.9 GB
-and eight full 1M-token requests together need about 223 GB. GB10 has 128 GB of
-unified memory and does not support `--kv-cache-extend ram`, so eight concurrent
-slots are served within the shared KV capacity and requests beyond it queue in
-the scheduler.
+and sixteen full 1M-token requests together need about 446 GB. With
+`--kv-cache-limit context` the shared KV pool is 1,048,576 tokens (about 27.9 GB),
+so sixteen slots share roughly 64K tokens each at full load, and requests beyond
+the shared pool queue in the scheduler. GB10 does not support
+`--kv-cache-extend ram`.
 
 To skip export and serve the published GB10 core instead:
 `CORE="sparkarena/Muse-Glimmer-1.5-30B-NVFP4-DFlash2-Vision-1M-FLARE" EXTRA_FLARE_ARGS="--revision gb10 --filename model.safetensors" ./run.sh start`.
